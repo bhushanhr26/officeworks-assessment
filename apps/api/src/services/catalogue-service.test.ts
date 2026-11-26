@@ -108,6 +108,48 @@ describe('CatalogueService.search', () => {
   it('rejects an empty term', async () => {
     await expect(service.search('   ')).rejects.toBeInstanceOf(ValidationError);
   });
+
+  describe('word matching', () => {
+    const MENS = { slug: 'mens-clothing', name: "men's clothing" };
+    const WOMENS = { slug: 'womens-clothing', name: "women's clothing" };
+    const clothing = makeService(
+      new InMemoryProductRepository([
+        makeProduct({ id: 'm1', title: 'Casual Slim Fit', description: 'Cotton', category: MENS }),
+        makeProduct({ id: 'w1', title: 'Rain Jacket', description: 'Hooded', category: WOMENS }),
+        makeProduct({ id: 'm2', title: 'Cotton Jacket', description: 'Warm', category: MENS }),
+        makeProduct({
+          id: 'w2',
+          title: 'Short Sleeve',
+          description: 'For women',
+          category: WOMENS,
+        }),
+      ]),
+      [],
+    );
+    const find = async (term: string) => (await clothing.search(term)).map((p) => p.id);
+
+    it('does not match "men" inside "women"', async () => {
+      expect(await find('men')).toEqual(['m1', 'm2']);
+      expect(await find('MEN')).toEqual(['m1', 'm2']);
+    });
+
+    it('ignores apostrophes, so "mens" and "men\'s" match the same products', async () => {
+      expect(await find('mens')).toEqual(['m1', 'm2']);
+      expect(await find("men's")).toEqual(['m1', 'm2']);
+      expect(await find('women')).toEqual(['w1', 'w2']);
+    });
+
+    it('requires every word of the term to match', async () => {
+      expect(await find('men jacket')).toEqual(['m2']);
+      expect(await find('women   jacket')).toEqual(['w1']);
+      expect(await find('men hooded')).toEqual([]);
+    });
+
+    it('treats regex characters in the term literally', async () => {
+      expect(await find('jacket(')).toEqual([]);
+      expect(await find('.*')).toEqual([]);
+    });
+  });
 });
 
 describe('CatalogueService.getById', () => {

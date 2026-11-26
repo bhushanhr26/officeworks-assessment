@@ -63,15 +63,15 @@ ApiError         { error: { code: ErrorCode; message: string } }
 
 ## 5. Endpoints
 
-| Method & path                        | Input                           | Success                   | Notes                                                                                                                    |
-| ------------------------------------ | ------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `GET /health`                        | –                               | `200 {status:"ok"}`       | Liveness only, no upstream call                                                                                          |
-| `GET /api/products/featured`         | –                               | `200 Product[≤5]`         | IDs from `apps/api/config/featured.json` (exactly 5 unique, checked at startup). Ids missing from the source are skipped |
-| `GET /api/categories`                | –                               | `200 Category[]`          |                                                                                                                          |
-| `GET /api/categories/:slug/products` | slug                            | `200 CategoryProducts`    | `topRated` = top 3 by `rating.average` (ties broken by `count`); `others` = the rest, same sort. Unknown slug → 404      |
-| `GET /api/products?search=term`      | `search` (trimmed, 1–100 chars) | `200 Product[]`           | Case-insensitive substring match on title, description and category name. Empty or missing → 400                         |
-| `GET /api/products/:id`              | id `[A-Za-z0-9_-]{1,64}`        | `200 Product`             | Unknown → 404                                                                                                            |
-| `POST /api/enquiries`                | `EnquiryRequest`                | `202 {status:"accepted"}` | Rate-limited. Unknown `productId` → 404                                                                                  |
+| Method & path                        | Input                           | Success                   | Notes                                                                                                                      |
+| ------------------------------------ | ------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                        | –                               | `200 {status:"ok"}`       | Liveness only, no upstream call                                                                                            |
+| `GET /api/products/featured`         | –                               | `200 Product[≤5]`         | IDs from `apps/api/config/featured.json` (exactly 5 unique, checked at startup). Ids missing from the source are skipped   |
+| `GET /api/categories`                | –                               | `200 Category[]`          |                                                                                                                            |
+| `GET /api/categories/:slug/products` | slug                            | `200 CategoryProducts`    | `topRated` = top 3 by `rating.average` (ties broken by `count`); `others` = the rest, same sort. Unknown slug → 404        |
+| `GET /api/products?search=term`      | `search` (trimmed, 1–100 chars) | `200 Product[]`           | Case-insensitive word-prefix match on title, description and category name (every word must match). Empty or missing → 400 |
+| `GET /api/products/:id`              | id `[A-Za-z0-9_-]{1,64}`        | `200 Product`             | Unknown → 404                                                                                                              |
+| `POST /api/enquiries`                | `EnquiryRequest`                | `202 {status:"accepted"}` | Rate-limited. Unknown `productId` → 404                                                                                    |
 
 Fake Store has no search endpoint, so search filters the cached `getAll()` in `CatalogueService`. Search results keep the source order. In category sorting, rating ties are broken by `count`, then by title, so the order is stable.
 
@@ -132,7 +132,7 @@ All errors use the shape `{ error: { code, message } }`. One error middleware ma
 - `CatalogueService` unit tests:
   - featured, in configured order
   - category split 3 / rest, sort and ties
-  - search matching on title, description and category; case-insensitivity; no match → `[]`
+  - search matching on title, description and category; case-insensitivity; word-prefix matching ("men" ≠ "women"); all words required; no match → `[]`
   - unknown slug → error
 - Fake Store mapper and repository tests: field mapping, slugify, contract rejection, cache TTL, a real timeout, non-2xx, invalid JSON, skipping bad records.
 - Ops tests: request id and log line, graceful shutdown (clean exit and forced exit), production wiring (`buildApp`), reading `featured.json` and `.env` from disk.
@@ -180,7 +180,7 @@ All images are public, and no accounts or paid services are needed. Both images 
 
 1. Home-page "top rated" means **5 hand-picked product IDs** (config), not computed from ratings.
 2. Category-page "top rated" means the **top 3 by average rating**, with count as the tie-break. Everything else counts as "additional".
-3. Search is server-side, case-insensitive substring matching on title, description and category. It has no pagination, ranking or fuzzy matching (the catalogue has about 20 items).
+3. Search is server-side and case-insensitive on title, description and category. Each word of the term must match the **start of a word** (apostrophes ignored), so "men" finds "men's clothing" but not "women's clothing", and "men jacket" needs both words. Plain substring matching was dropped because "men" matched every women's product. It has no pagination, ranking or fuzzy matching (the catalogue has about 20 items).
 4. An enquiry is about **one product**. Name, email and message are required; phone is optional.
 5. The sales inbox is one address from env (`SALES_INBOX`). Enquiries are not stored and there is no customer confirmation email.
 6. Prices are shown as AUD exactly as Fake Store returns them, with no conversion.

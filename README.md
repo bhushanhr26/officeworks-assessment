@@ -44,7 +44,7 @@ Stop with `Ctrl+C`, then `docker compose down`.
 
 ## Running without Docker
 
-Prerequisites: **Node 24 LTS** (22.12+ works; `nvm use` reads `.nvmrc`) and an SMTP catcher on port 1025. You can install Mailpit with `brew install mailpit && mailpit`, or run only that container with `docker compose up mailpit`.
+Prerequisites: **Node 24.11+** (22.18+ also works; `nvm use` reads `.nvmrc`) and an SMTP catcher on port 1025. You can install Mailpit with `brew install mailpit && mailpit`, or run only that container with `docker compose up mailpit`.
 
 ```bash
 npm install
